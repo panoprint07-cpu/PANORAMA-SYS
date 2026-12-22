@@ -9,7 +9,7 @@
 </style></head><body>
 <div id="auth" class="panel auth"><div class="brand">PANORAMA SYS</div><p class="muted">Gestion privée des clients et de leurs commandes</p>
 <form id="login"><div class="field"><label>Adresse e-mail</label><input id="email" type="email" required autocomplete="username"></div><div class="field"><label>Mot de passe</label><input id="password" type="password" required autocomplete="current-password"></div><button style="width:100%">Se connecter</button><div id="authMsg" class="error"></div></form></div>
-<div id="app" class="wrap hidden"><header class="top"><div><div class="brand">PANORAMA SYS</div><div class="muted">Espace clients · Panorama Print</div></div><button class="secondary" id="logout">Déconnexion</button></header>
+<div id="app" class="wrap hidden"><header class="top"><div><div class="brand">PANORAMA SYS</div><div class="muted">Espace clients · Panorama Print</div></div><div><a href="./orders.html" style="text-decoration:none"><button type="button">Commandes</button></a> <button class="secondary" id="logout">Déconnexion</button></div></header>
 <div class="toolbar"><input id="search" placeholder="Rechercher un client (nom, téléphone)…"><button id="add">+ Nouveau client</button></div>
 <div class="layout"><section class="panel"><div class="row"><h3>Clients</h3><span class="tag" id="count">0</span></div><div id="customers" class="list"></div></section>
 <section class="panel" id="detail"><div class="empty">Sélectionnez un client pour afficher sa fiche et ses commandes.</div></section></div></div>
