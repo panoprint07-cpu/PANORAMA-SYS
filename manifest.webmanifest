@@ -1,0 +1,25 @@
+{
+  "id": "./",
+  "name": "PANORAMA SYS",
+  "short_name": "PANORAMA",
+  "description": "Gestion des clients et commandes de Panorama Print",
+  "lang": "fr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#f3f6fb",
+  "theme_color": "#1459ad",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
