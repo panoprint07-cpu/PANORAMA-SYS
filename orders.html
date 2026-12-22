@@ -21,11 +21,19 @@ let startupPromise=null;
 async function startApp(){
  if(startupPromise)return startupPromise;
  startupPromise=(async()=>{
-  const r=await db.auth.getUser();user=r.data.user;
-  if(!user){location.replace('./index.html');return}
-  show(true);
-  await loadPlaces();
-  await loadAll();
+  try{
+   const r=await db.auth.getUser();
+   if(r.error)throw r.error;
+   user=r.data.user;
+   if(!user){location.replace('./index.html');return}
+   show(true);
+   const results=await Promise.allSettled([loadPlaces(),loadAll()]);
+   const errors=results.filter(x=>x.status==='rejected').map(x=>x.reason?.message||String(x.reason));
+   if(errors.length)$('formMsg').textContent='Erreur de chargement : '+errors.join(' · ');
+  }catch(e){
+   show(true);
+   $('formMsg').textContent='Impossible de charger les données : '+(e.message||String(e));
+  }
  })();
  return startupPromise;
 }
@@ -35,9 +43,40 @@ function renderCustomerOptions(){const s=$('customerSelect');const keep=s.value;
 function selectCustomer(id){const c=customers.find(x=>x.id===id);if(!c)return;$('customerName').value=c.full_name||'';$('customerPhone').value=c.phone||'';$('wilaya').value=c.wilaya||'';updateMunicipalities(c.municipality||'')}
 function updateMunicipalities(selected=''){const w=$('wilaya').value,rs=places.filter(x=>x.wilaya_name_ascii===w).sort((a,b)=>a.commune_name_ascii.localeCompare(b.commune_name_ascii));$('municipality').innerHTML='<option value="">Choisir une commune</option>'+rs.map(x=>'<option value="'+esc(x.commune_name_ascii)+'">'+esc(x.commune_name_ascii)+'</option>').join('');$('municipality').disabled=!w;if(selected&&rs.some(x=>x.commune_name_ascii===selected))$('municipality').value=selected}
 $('customerSelect').onchange=()=>{if($('customerSelect').value)selectCustomer($('customerSelect').value);else{$('customerName').value='';$('customerPhone').value='';$('wilaya').value='';updateMunicipalities()}};
-async function loadPlaces(){try{let r=await fetch('./data/algeria-communes.json');if(!r.ok)throw new Error('Liste des communes indisponible');places=await r.json();let ws=[...new Map(places.map(x=>[x.wilaya_code,x])).values()].sort((a,b)=>Number(a.wilaya_code)-Number(b.wilaya_code));$('wilaya').innerHTML='<option value="">Choisir une wilaya</option>'+ws.map(x=>'<option value="'+esc(x.wilaya_name_ascii)+'">'+esc(x.wilaya_name_ascii)+'</option>').join('')}catch(e){$('formMsg').textContent=e.message}}
+async function loadPlaces(){
+ const sel=$('wilaya');sel.innerHTML='<option value="">Chargement des wilayas…</option>';
+ try{
+  const r=await fetch('./data/algeria-communes.json',{cache:'no-store'});
+  if(!r.ok)throw new Error('Fichier des wilayas inaccessible (HTTP '+r.status+')');
+  const data=await r.json();
+  if(!Array.isArray(data)||!data.length)throw new Error('Fichier des communes vide ou invalide');
+  places=data;
+  const byCode=new Map();
+  places.forEach(x=>{if(x.wilaya_code&&x.wilaya_name_ascii&&!byCode.has(String(x.wilaya_code)))byCode.set(String(x.wilaya_code),x)});
+  const ws=[...byCode.values()].sort((a,b)=>Number(a.wilaya_code)-Number(b.wilaya_code));
+  if(!ws.length)throw new Error('Aucune wilaya trouvée dans le fichier');
+  sel.innerHTML='<option value="">Choisir une wilaya</option>'+ws.map(x=>'<option value="'+esc(x.wilaya_name_ascii)+'">'+esc(x.wilaya_name_ascii)+'</option>').join('');
+  sel.disabled=false;
+ }catch(e){
+  sel.innerHTML='<option value="">Erreur de chargement des wilayas</option>';
+  throw e;
+ }
+}
 $('wilaya').onchange=()=>updateMunicipalities()
-async function loadAll(){ $('formMsg').textContent=''; const [sr,a]=await Promise.all([db.from('services').select('id,name').eq('owner_id',user.id).eq('is_active',true).order('name'),db.from('customers').select('id,full_name,phone,wilaya,municipality').eq('owner_id',user.id).order('full_name')]); if(sr.error){services=[];$('formMsg').textContent='Erreur chargement services : '+sr.error.message}else{services=sr.data||[]} if(a.error){customers=[];$('customerSelect').innerHTML='<option value="">Erreur chargement clients</option>';$('formMsg').textContent+=($('formMsg').textContent?' · ':'')+'Erreur clients : '+a.error.message}else{customers=a.data||[];renderCustomerOptions()} const b=await db.from('orders').select('id,order_number,customer_id,status,order_date,due_date,notes,total_amount').eq('owner_id',user.id).order('order_date',{ascending:false});if(b.error){$('orders').innerHTML='<p class="error">'+esc(b.error.message)+'</p>'}else{orders=b.data||[];renderOrders()}if(!document.querySelector('.line'))addLine();if(!sr.error&&!a.error)$('formMsg').textContent='Données chargées : '+customers.length+' client(s), '+services.length+' service(s).'}
+async function loadAll(){
+ const customerSelect=$('customerSelect');customerSelect.innerHTML='<option value="">Chargement des clients…</option>';
+ const [sr,a]=await Promise.all([
+  db.from('services').select('id,name').eq('owner_id',user.id).eq('is_active',true).order('name'),
+  db.from('customers').select('id,full_name,phone,wilaya,municipality').eq('owner_id',user.id).order('full_name')
+ ]);
+ const errors=[];
+ if(sr.error){services=[];errors.push('Services : '+sr.error.message)}else{services=sr.data||[]}
+ if(a.error){customers=[];customerSelect.innerHTML='<option value="">Erreur chargement clients</option>';errors.push('Clients : '+a.error.message)}else{customers=a.data||[];renderCustomerOptions()}
+ const b=await db.from('orders').select('id,order_number,customer_id,status,order_date,due_date,notes,total_amount').eq('owner_id',user.id).order('order_date',{ascending:false});
+ if(b.error){$('orders').innerHTML='<p class="error">'+esc(b.error.message)+'</p>';errors.push('Commandes : '+b.error.message)}else{orders=b.data||[];renderOrders()}
+ if(!document.querySelector('.line'))addLine();
+ $('formMsg').textContent=errors.length?errors.join(' · '):'Données chargées : '+customers.length+' client(s), '+services.length+' service(s).';
+}
 function addLine(){let d=document.createElement('div');d.className='line';let opts='<option value="">Choisir un service</option>'+services.map(s=>'<option value="'+esc(s.name)+'">'+esc(s.name)+'</option>').join('');d.innerHTML='<div class="linegrid"><div class="field service"><label>Service *</label><select class="svc" required>'+opts+'</select></div><div class="field"><label>Quantité</label><input class="qty" type="number" min="0.01" step="0.01" value="1" required></div><div class="field"><label>Prix unitaire (DA)</label><input class="price" type="number" min="0" step="0.01" value="0" required></div><div class="field"><label>Coût unitaire (DA)</label><input class="cost" type="number" min="0" step="0.01" value="0" required></div><button type="button" class="danger remove">Supprimer</button></div>';d.querySelectorAll('input').forEach(i=>i.oninput=calcTotal);d.querySelector('.remove').onclick=()=>{d.remove();calcTotal()};$('lines').appendChild(d);calcTotal()}
 function calcTotal(){let t=0;document.querySelectorAll('.line').forEach(x=>{t+=(Number(x.querySelector('.qty').value)||0)*(Number(x.querySelector('.price').value)||0)});$('total').textContent=t.toLocaleString('fr-FR',{maximumFractionDigits:2})}
 $('addLine').onclick=addLine;
