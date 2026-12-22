@@ -29,10 +29,8 @@ async function startApp(){
  })();
  return startupPromise;
 }
-db.auth.onAuthStateChange((event,session)=>{
- if(session){user=session.user;show(true);startApp()}
- else if(event==='SIGNED_OUT'){user=null;startupPromise=null;location.href='./index.html'}
-});
+// Initialisation unique après récupération de la session; évite les appels Supabase imbriqués dans onAuthStateChange.
+
 function renderCustomerOptions(){const s=$('customerSelect');const keep=s.value;s.innerHTML='<option value="">— Nouveau client —</option>'+customers.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.full_name)+' · '+esc(c.phone||'Sans téléphone')+(c.wilaya?' · '+esc(c.wilaya):'')+'</option>').join('');if(keep&&customers.some(c=>c.id===keep))s.value=keep}
 function selectCustomer(id){const c=customers.find(x=>x.id===id);if(!c)return;$('customerName').value=c.full_name||'';$('customerPhone').value=c.phone||'';$('wilaya').value=c.wilaya||'';updateMunicipalities(c.municipality||'')}
 function updateMunicipalities(selected=''){const w=$('wilaya').value,rs=places.filter(x=>x.wilaya_name_ascii===w).sort((a,b)=>a.commune_name_ascii.localeCompare(b.commune_name_ascii));$('municipality').innerHTML='<option value="">Choisir une commune</option>'+rs.map(x=>'<option value="'+esc(x.commune_name_ascii)+'">'+esc(x.commune_name_ascii)+'</option>').join('');$('municipality').disabled=!w;if(selected&&rs.some(x=>x.commune_name_ascii===selected))$('municipality').value=selected}
